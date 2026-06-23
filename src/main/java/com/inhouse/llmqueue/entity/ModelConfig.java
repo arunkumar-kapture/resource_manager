@@ -1,8 +1,12 @@
 package com.inhouse.llmqueue.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
@@ -20,24 +24,31 @@ public class ModelConfig {
     @Column(name = "model_name")
     private String modelName;
 
-    @Column(name = "rpm_limit", nullable = false)
-    private int rpmLimit;
+    /** LLM models only — null for non-LLM models like LIT. */
+    @Column(name = "rpm_limit")
+    private Integer rpmLimit;
 
-    @Column(name = "batch_threshold_pct", nullable = false)
-    private double batchThresholdPct;
+    /** LLM models only — null for non-LLM models like LIT. */
+    @Column(name = "batch_threshold_pct")
+    private Double batchThresholdPct;
 
-    @Column(name = "max_concurrent_requests", nullable = false)
-    private int maxConcurrentRequests;
+    /** LLM models only — null for non-LLM models like LIT. */
+    @Column(name = "max_concurrent_requests")
+    private Integer maxConcurrentRequests;
 
-    /** TTFT P95 danger threshold in seconds - requests are hard-stopped when P95 exceeds this. */
-    @Column(name = "p95_threshold_seconds", nullable = false)
-    private double p95ThresholdSeconds;
+    /** LLM models only — TTFT P95 danger threshold in seconds. */
+    @Column(name = "p95_threshold_seconds")
+    private Double p95ThresholdSeconds;
 
-    /** Weighted load score threshold - new sessions rejected when score reaches this value. */
-    @Column(name = "load_score_threshold", nullable = false)
-    private double loadScoreThreshold;
+    /** LLM models only — weighted load score threshold. */
+    @Column(name = "load_score_threshold")
+    private Double loadScoreThreshold;
 
-    /** Prometheus /metrics URLs for all vLLM instances hosting this model. */
+    /** Transcriber/WS models only — max concurrent WebSocket connections. */
+    @Column(name = "max_ws_connections", nullable = false)
+    private int maxWsConnections;
+
+    /** LLM models only — Prometheus /metrics URLs for all vLLM instances. */
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(name = "metrics_urls", columnDefinition = "TEXT[]")
     private List<String> metricsUrls;
@@ -45,16 +56,11 @@ public class ModelConfig {
     @Column(name = "is_active", nullable = false)
     private boolean isActive;
 
+    @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
-
-    @PrePersist
-    void prePersist() {
-        createdAt = OffsetDateTime.now();
-        updatedAt = OffsetDateTime.now();
-    }
 }

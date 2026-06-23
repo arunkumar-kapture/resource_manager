@@ -51,7 +51,7 @@ public class PriorityService {
             try {
                 sessionId = UUID.fromString(sessionIdStr);
             } catch (IllegalArgumentException e) {
-                log.warn("[PRIORITY] Rejected request for model {} - malformed session_id '{}'", modelName, sessionIdStr);
+                log.warn("[PRIORITY] Rejected request for model {} - malformed session_id {}", modelName, sessionIdStr);
                 throw new IllegalArgumentException("session_id '" + sessionIdStr + "' is not a valid UUID.");
             }
             return handleSessionRequest(sessionId, modelName, payload);

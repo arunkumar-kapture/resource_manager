@@ -1,5 +1,5 @@
 package com.inhouse.llmqueue.enums;
 
 public enum RequestMode {
-    priority, flex, batch
+    priority, flex, batch, transcriber
 }

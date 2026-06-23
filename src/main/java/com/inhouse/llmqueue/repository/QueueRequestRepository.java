@@ -25,8 +25,7 @@ public interface QueueRequestRepository extends JpaRepository<QueueRequest, UUID
             LIMIT :limit
             FOR UPDATE SKIP LOCKED
             """, nativeQuery = true)
-    List<QueueRequest> fetchNextForProcessing(@Param("modelName") String modelName,
-                                               @Param("limit") int limit);
+    List<QueueRequest> fetchNextForProcessing(@Param("modelName") String modelName, @Param("limit") int limit);
 
     @Query("SELECT COUNT(q) FROM QueueRequest q WHERE q.modelName = :modelName AND q.status = 'queued'")
     long countQueued(@Param("modelName") String modelName);

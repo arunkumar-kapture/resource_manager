@@ -1,0 +1,28 @@
+# Compiled output - never commit this
+target/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+*.class
+
+# Environment / secrets - equivalent of .env in Python
+.env
+*.env
+application-local.properties
+application-prod.properties
+application-secret.properties
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Maven wrapper (optional - keep if you want teammates to use ./mvnw without installing Maven)
+# .mvn/
+# mvnw
+# mvnw.cmd
+
+# Logs
+*.log
+logs/

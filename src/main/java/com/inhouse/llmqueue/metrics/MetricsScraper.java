@@ -15,6 +15,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 @Component
@@ -25,6 +26,10 @@ public class MetricsScraper {
 
     // modelName -> latest aggregated metrics (returned to CapacityService)
     private final Map<String, VllmMetrics> cache = new ConcurrentHashMap<>();
+
+    // Scrape cycle counter — log metrics every 12 cycles (every ~60s at 5s interval)
+    private final AtomicInteger scrapeCount = new AtomicInteger(0);
+    private static final int LOG_EVERY_N_CYCLES = 12;
 
     // modelName -> url -> engineId -> previous scrape's raw bucket snapshot
     // Used to compute delta between consecutive scrapes for accurate windowed P95
@@ -71,13 +76,13 @@ public class MetricsScraper {
     // -------------------------------------------------------------------------
     @Scheduled(fixedDelayString = "${metrics.scrape-interval-ms:5000}")
     public void scrapeAll() {
+        int cycle = scrapeCount.getAndIncrement();
+        boolean shouldLog = (cycle % LOG_EVERY_N_CYCLES == 0);
+
         List<ModelConfig> configs = modelConfigRepository.findAllByIsActiveTrue();
         for (ModelConfig config : configs) {
             List<String> urls = config.getMetricsUrls();
-            if (urls == null || urls.isEmpty()) {
-                log.debug("[METRICS] No metrics URLs configured for model {} - skipping", config.getModelName());
-                continue;
-            }
+            if (urls == null || urls.isEmpty()) continue;
 
             List<InstanceMetrics> instances = new ArrayList<>();
 
@@ -92,8 +97,6 @@ public class MetricsScraper {
             }
 
             if (instances.isEmpty()) {
-                // All URLs failed — remove stale entry so capacity checks get null (cold-start allow)
-                // rather than acting on arbitrarily old data
                 cache.remove(config.getModelName());
                 log.warn("[METRICS] All scrape URLs failed for model {} — clearing cached metrics", config.getModelName());
                 continue;
@@ -102,12 +105,14 @@ public class MetricsScraper {
             VllmMetrics aggregated = aggregate(config.getModelName(), instances);
             cache.put(config.getModelName(), aggregated);
 
-            log.debug("[METRICS] Model {} - running={}, waiting={}, p95={}ms (last 5s, {} VM(s))",
-                    config.getModelName(),
-                    (int) aggregated.getNumRequestsRunning(),
-                    (int) aggregated.getNumRequestsWaiting(),
-                    Math.round(aggregated.getP95TtftSeconds() * 1000),
-                    instances.size());
+            if (shouldLog) {
+                log.info("[METRICS] Model {} - running={}, waiting={}, p95={}ms (last 5s, {} VM(s))",
+                        config.getModelName(),
+                        (int) aggregated.getNumRequestsRunning(),
+                        (int) aggregated.getNumRequestsWaiting(),
+                        Math.round(aggregated.getP95TtftSeconds() * 1000),
+                        instances.size());
+            }
         }
     }
 
@@ -167,7 +172,7 @@ public class MetricsScraper {
             EngineBucketSnapshot prev = urlPrev.get(engineId);
 
             if (prev != null && prev.warmup) {
-                log.debug("[METRICS] model={} engine={} — baseline scrape, skipping first delta (scraper restart)", modelName, engineId);
+                log.trace("[METRICS] model={} engine={} — baseline scrape, skipping first delta", modelName, engineId);
             } else if (prev != null && curr.ttftCount > prev.ttftCount && !curr.buckets.isEmpty()
                     && (prev.scrapedAtMs == 0 || (System.currentTimeMillis() - prev.scrapedAtMs) < 15_000)) {
                 // Guard: if prev snapshot is older than 15s (missed scrape cycles due to network failure),
@@ -193,7 +198,7 @@ public class MetricsScraper {
                 }
 
                 if (engineCounterReset) {
-                    log.warn("[METRICS] model={} engine={} — counter reset detected (negative bucket delta), using current as new baseline", modelName, engineId);
+                    log.debug("[METRICS] model={} engine={} — non-monotonic bucket delta (scrape race or process restart), rebasing", modelName, engineId);
                     EngineBucketSnapshot resetSnap = new EngineBucketSnapshot();
                     resetSnap.ttftCount = curr.ttftCount;
                     resetSnap.warmup = false;
@@ -299,7 +304,11 @@ public class MetricsScraper {
                 .timeout(Duration.ofSeconds(5))
                 .GET()
                 .build();
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofString()).body();
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() >= 400) {
+            throw new IOException("HTTP " + response.statusCode() + " from " + url);
+        }
+        return response.body();
     }
 
     private String parseLabel(String line, String labelName) {

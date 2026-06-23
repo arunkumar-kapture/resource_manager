@@ -57,6 +57,6 @@ public class BatchController {
         if (model == null || model.toString().isBlank()) {
             throw new IllegalArgumentException("'model' field is required in the request payload");
         }
-        return model.toString();
+        return model.toString().trim();
     }
 }

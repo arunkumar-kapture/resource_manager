@@ -6,6 +6,7 @@ import com.inhouse.llmqueue.enums.RequestMode;
 import com.inhouse.llmqueue.enums.RequestStatus;
 import com.inhouse.llmqueue.repository.AuditLogRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
@@ -18,6 +19,7 @@ public class AuditService {
 
     private final AuditLogRepository auditLogRepository;
 
+    @Async
     public void recordImmediate(UUID requestId, String modelName, RequestMode mode,
                                  Map<String, Object> payload, Map<String, Object> llmResponse,
                                  RequestStatus status, int responseTimeMs, String errorMessage,
@@ -37,6 +39,7 @@ public class AuditService {
         auditLogRepository.save(log);
     }
 
+    @Async
     public void recordQueued(UUID requestId, UUID queueRequestId, String modelName, RequestMode mode,
                               Map<String, Object> payload, Map<String, Object> llmResponse,
                               RequestStatus status, int responseTimeMs, String errorMessage,

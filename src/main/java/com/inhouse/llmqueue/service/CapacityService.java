@@ -33,7 +33,6 @@ public class CapacityService {
 
     /** Called when a priority request is accepted and dispatched. */
     public void registerSession(UUID requestId) {
-        evictExpiredSessions();
         activeSessions.put(requestId, Instant.now());
         log.info("[PRIORITY] Session registered: {} | Active sessions: {}", requestId, activeSessions.size());
     }
@@ -85,7 +84,7 @@ public class CapacityService {
     }
 
     public ModelConfig getActiveConfig(String modelName) {
-        return modelConfigRepository.findById(modelName)
+        return modelConfigRepository.findByModelNameIgnoreCase(modelName)
                 .filter(ModelConfig::isActive)
                 .orElseThrow(() -> new ModelUnavailableException(modelName));
     }
@@ -112,6 +111,11 @@ public class CapacityService {
         VllmMetrics metrics = metricsScraper.getMetrics(modelName);
         if (metrics == null) {
             return true; // no metrics yet - allow (cold start)
+        }
+
+        if (config.getMaxConcurrentRequests() == null || config.getP95ThresholdSeconds() == null) {
+            log.warn("[FLEX] Model {} missing LLM config fields, allowing request", modelName);
+            return true;
         }
 
         double p95Ttft   = metrics.getP95TtftSeconds();
@@ -182,6 +186,11 @@ public class CapacityService {
 
         if (metrics == null) {
             log.warn("[PRIORITY] No metrics available for model {} - allowing request (cold start)", modelName);
+            return true;
+        }
+
+        if (config.getMaxConcurrentRequests() == null || config.getP95ThresholdSeconds() == null) {
+            log.warn("[PRIORITY] Model {} missing LLM config fields, allowing request", modelName);
             return true;
         }
 

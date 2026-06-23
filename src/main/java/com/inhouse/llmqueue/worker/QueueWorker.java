@@ -23,7 +23,7 @@ public class QueueWorker {
     private final CapacityService capacityService;
     private final RequestProcessor requestProcessor;
 
-    private static final int FETCH_SIZE = 10;
+    private static final int FETCH_SIZE = 5;
 
     @Scheduled(fixedDelayString = "${worker.poll-interval-ms:1000}")
     public void poll() {

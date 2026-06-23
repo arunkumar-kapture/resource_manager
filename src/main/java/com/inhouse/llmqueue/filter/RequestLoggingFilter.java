@@ -15,7 +15,7 @@ public class RequestLoggingFilter implements Filter {
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         HttpServletRequest http = (HttpServletRequest) request;
-        log.info("Incoming request: {} {}", http.getMethod(), http.getRequestURI());
+        log.debug("Incoming request: {} {}", http.getMethod(), http.getServletPath());
         chain.doFilter(request, response);
     }
 }

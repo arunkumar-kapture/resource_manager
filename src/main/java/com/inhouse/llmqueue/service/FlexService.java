@@ -26,7 +26,7 @@ public class FlexService {
     private final QueueRequestRepository queueRequestRepository;
     private final FlexEscalator flexEscalator;
 
-    @Value("${flex.escalation-seconds:8}")
+    @Value("${flex.escalation-seconds:9}")
     private int escalationSeconds;
 
     public Map<String, Object> handle(String modelName, Map<String, Object> payload) throws InterruptedException {
