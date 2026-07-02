@@ -79,6 +79,8 @@ public class AdminSocketController {
     @GetMapping("/socket/stats")
     public Map<String, Object> socketStats() {
         List<ModelConfig> models = modelConfigRepository.findAll();
+        Map<String, Integer> transcriberCounts = transcriberSessionService.activeCountByModel();
+        Map<String, Integer> synthesizerCounts = synthesizerSessionService.activeCountByModel();
         Map<String, Object> result = new HashMap<>();
         for (ModelConfig m : models) {
             if (m.getRpmLimit() != null) continue; // skip LLM models
@@ -86,11 +88,8 @@ public class AdminSocketController {
             stat.put("max_ws_connections", m.getMaxWsConnections());
             stat.put("is_active", m.isActive());
             String name = m.getModelName().trim().toLowerCase();
-            if ("lit".equals(name)) {
-                stat.put("active_connections", transcriberSessionService.activeCount());
-            } else if ("flowtts".equals(name)) {
-                stat.put("active_connections", synthesizerSessionService.activeCount());
-            }
+            int active = transcriberCounts.getOrDefault(name, synthesizerCounts.getOrDefault(name, 0));
+            stat.put("active_connections", active);
             result.put(m.getModelName(), stat);
         }
         return result;

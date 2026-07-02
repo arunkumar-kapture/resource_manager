@@ -57,7 +57,7 @@ public class CapacityService {
         return valid;
     }
 
-    /** Called when a priority session ends (LLM call failed on resource_request). */
+    // Called when a priority session ends (LLM call failed on resource_request).
     public void releaseSession(UUID sessionId) {
         activeSessions.remove(sessionId);
         log.info("[PRIORITY] Session released: {} | Active sessions: {}", sessionId, activeSessions.size());

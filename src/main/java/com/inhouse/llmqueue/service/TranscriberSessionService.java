@@ -6,6 +6,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
@@ -15,41 +17,50 @@ public class TranscriberSessionService {
 
     private final ModelConfigRepository modelConfigRepository;
 
-    private final AtomicInteger activeTranscriberConnections = new AtomicInteger(0);
+    // modelName (lowercase) -> active connection count
+    private final ConcurrentHashMap<String, AtomicInteger> counters = new ConcurrentHashMap<>();
+    // sessionId -> modelName (lowercase), for decrement on disconnect
+    private final ConcurrentHashMap<String, String> sessionModel = new ConcurrentHashMap<>();
 
-    /**
-     * Try to allocate a transcriber slot.
-     * Increments counter if under the limit, returns true.
-     * Returns false without incrementing if at capacity.
-     */
     public boolean tryAllocate(String modelName, String sessionId) {
         ModelConfig config = modelConfigRepository.findByModelNameIgnoreCase(modelName)
                 .filter(ModelConfig::isActive)
                 .orElseThrow(() -> new ModelUnavailableException(modelName));
 
+        String key = config.getModelName().toLowerCase();
         int max = config.getMaxWsConnections();
-        int current = activeTranscriberConnections.get();
+        AtomicInteger counter = counters.computeIfAbsent(key, k -> new AtomicInteger(0));
 
+        int current = counter.get();
         while (current < max) {
-            if (activeTranscriberConnections.compareAndSet(current, current + 1)) {
-                log.info("[TRANSCRIBER] Session allocated | session_id={} ({}/{})", sessionId, current + 1, max);
+            if (counter.compareAndSet(current, current + 1)) {
+                sessionModel.put(sessionId, key);
+                log.info("[TRANSCRIBER] Session allocated | session_id={} model={} ({}/{})", sessionId, key, current + 1, max);
                 return true;
             }
-            current = activeTranscriberConnections.get();
+            current = counter.get();
         }
 
-        log.info("[TRANSCRIBER] Rejected — at capacity | session_id={} ({}/{})", sessionId, current, max);
+        log.info("[TRANSCRIBER] Rejected — at capacity | session_id={} model={} ({}/{})", sessionId, key, current, max);
         return false;
     }
 
-    // Decrement the active connections
     public void release(String sessionId) {
-        activeTranscriberConnections.updateAndGet(n -> Math.max(0, n - 1));
-        log.info("[TRANSCRIBER] Session released | session_id={}", sessionId);
+        String key = sessionModel.remove(sessionId);
+        if (key == null) {
+            log.warn("[TRANSCRIBER] Session not found for release | session_id={}", sessionId);
+            return;
+        }
+        AtomicInteger counter = counters.get(key);
+        if (counter != null) {
+            counter.updateAndGet(n -> Math.max(0, n - 1));
+        }
+        log.info("[TRANSCRIBER] Session released | session_id={} model={}", sessionId, key);
     }
 
-    // Get the active connections
-    public int activeCount() {
-        return activeTranscriberConnections.get();
+    public Map<String, Integer> activeCountByModel() {
+        Map<String, Integer> snapshot = new ConcurrentHashMap<>();
+        counters.forEach((model, counter) -> snapshot.put(model, counter.get()));
+        return snapshot;
     }
 }
