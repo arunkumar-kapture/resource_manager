@@ -19,7 +19,7 @@ public class AuditService {
 
     private final AuditLogRepository auditLogRepository;
 
-    @Async
+    @Async("auditExecutor")
     public void recordImmediate(UUID requestId, String modelName, RequestMode mode,
                                  Map<String, Object> payload, Map<String, Object> llmResponse,
                                  RequestStatus status, int responseTimeMs, String errorMessage,
@@ -39,7 +39,7 @@ public class AuditService {
         auditLogRepository.save(log);
     }
 
-    @Async
+    @Async("auditExecutor")
     public void recordQueued(UUID requestId, UUID queueRequestId, String modelName, RequestMode mode,
                               Map<String, Object> payload, Map<String, Object> llmResponse,
                               RequestStatus status, int responseTimeMs, String errorMessage,

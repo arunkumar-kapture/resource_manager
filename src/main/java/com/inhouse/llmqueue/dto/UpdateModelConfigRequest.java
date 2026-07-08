@@ -9,7 +9,6 @@ import java.util.List;
 @Setter
 public class UpdateModelConfigRequest {
     private Integer rpmLimit;
-    private Double batchThresholdPct;
     private Integer maxConcurrentRequests;
     private Double p95ThresholdSeconds;
     private Double loadScoreThreshold;

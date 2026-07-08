@@ -44,7 +44,6 @@ public class AdminLlmController {
                 {
                     "model": "aether-nova",
                     "rpm_limit": 60,
-                    "batch_threshold_pct": 0.30,
                     "max_concurrent_requests": 10,
                     "p95_threshold_seconds": 2.0,
                     "load_score_threshold": 0.8,
@@ -78,11 +77,6 @@ public class AdminLlmController {
             int v = ((Number) body.get("rpm_limit")).intValue();
             if (v <= 0) throw new IllegalArgumentException("rpm_limit must be > 0");
             config.setRpmLimit(v);
-        }
-        if (body.containsKey("batch_threshold_pct")) {
-            double v = ((Number) body.get("batch_threshold_pct")).doubleValue();
-            if (v <= 0 || v > 1) throw new IllegalArgumentException("batch_threshold_pct must be between 0 and 1");
-            config.setBatchThresholdPct(v);
         }
         if (body.containsKey("max_concurrent_requests")) {
             int v = ((Number) body.get("max_concurrent_requests")).intValue();

@@ -29,10 +29,6 @@ public class ModelConfig {
     private Integer rpmLimit;
 
     /** LLM models only — null for non-LLM models like LIT. */
-    @Column(name = "batch_threshold_pct")
-    private Double batchThresholdPct;
-
-    /** LLM models only — null for non-LLM models like LIT. */
     @Column(name = "max_concurrent_requests")
     private Integer maxConcurrentRequests;
 

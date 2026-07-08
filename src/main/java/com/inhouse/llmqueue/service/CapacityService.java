@@ -145,21 +145,16 @@ public class CapacityService {
 
     /**
      * Batch capacity check:
-     *   freeRatio = 1 - (currentRpm / rpmLimit)
-     *   freeRatio >= batchThresholdPct -> proceed
-     *
-     * batchThresholdPct = 0.7 means at least 70% of rpm capacity must be free.
+     *   Count requests served for this model in the last 60s (sliding window).
+     *   available if that count < rpmLimit; otherwise hold until a slot frees up.
      */
     public boolean hasBatchCapacity(String modelName) {
         ModelConfig config = getActiveConfig(modelName);
         long rpm = currentRpm(modelName);
-        double freeRatio = 1.0 - (double) rpm / config.getRpmLimit();
-        boolean available = freeRatio >= config.getBatchThresholdPct();
+        boolean available = rpm < config.getRpmLimit();
         if (!available) {
-            log.debug("[BATCH] Model {} - free capacity {}% < required {}%, holding",
-                    modelName,
-                    String.format("%.0f", freeRatio * 100),
-                    String.format("%.0f", config.getBatchThresholdPct() * 100));
+            log.debug("[BATCH] Model {} - requests in last 60s {} >= rpm limit {}, holding",
+                    modelName, rpm, config.getRpmLimit());
         }
         return available;
     }
